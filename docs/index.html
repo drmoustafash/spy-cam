@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spy Cam">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Spy Cam Background</title>
+<style>
+  /* Single dark look, like the native app: charcoal ground, gold accent, red for recording. */
+  :root {
+    color-scheme: dark;
+    --bg: #111111;
+    --bg-top: #1d1d1d;
+    --surface: #1c1c1e;
+    --surface-2: #2a2a2d;
+    --line: rgba(255,255,255,.10);
+    --fg: #f5f5f5;
+    --muted: rgba(245,245,245,.6);
+    --gold: #f5bd38;
+    --amber: #fa8c1a;
+    --red: #f02929;
+    --navy-1: #212b3b;
+    --navy-2: #2e3d52;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .screen { position: fixed; inset: 0; }
+  .ground { background: linear-gradient(var(--bg-top), #0b0b0b); }
+
+  /* ---------- Logo ---------- */
+  .logo { position: relative; width: 124px; height: 124px; border-radius: 30px; border: 3px solid rgba(255,255,255,.9);
+          background: linear-gradient(var(--navy-1), var(--navy-2)); display: grid; place-items: center; }
+  .logo svg { width: 64%; }
+  .logo .rec { position: absolute; top: 22px; left: 38px; display: flex; gap: 3px; align-items: center; font: 800 9px/1 var(--font);
+               background: rgba(0,0,0,.75); padding: 3px 5px; border-radius: 99px; }
+  .logo .rec::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+  .logo.small { width: 72px; height: 72px; border-radius: 18px; border-width: 2px; }
+  .logo.small .rec { display: none; }
+
+  /* ---------- Splash ---------- */
+  #splash { display: flex; flex-direction: column; align-items: center; padding: calc(var(--safe-t) + 20px) 16px calc(var(--safe-b) + 16px); z-index: 50; transition: opacity .4s; }
+  #splash .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #splash .glow { position: relative; animation: pop .7s cubic-bezier(.3,1.4,.5,1) both; }
+  #splash .glow::before { content: ""; position: absolute; inset: -6px; border-radius: 34px; background: var(--amber); filter: blur(28px); opacity: .45; animation: glow 1.4s ease-in-out infinite alternate; }
+  #splash h1 { font: 800 clamp(22px, 7.4vw, 31px)/1.1 var(--font); letter-spacing: .05em; margin: 44px 0 14px; }
+  .pill { display: inline-block; padding: 9px 20px; border-radius: 99px; background: rgba(255,255,255,.07); border: 1px solid rgba(245,189,56,.45); color: rgba(255,255,255,.85); font-size: 16px; font-weight: 500; letter-spacing: .02em; }
+  .spinner { width: 56px; height: 56px; margin-top: 64px; border-radius: 50%; position: relative; background: rgba(245,189,56,.1); border: 2px solid rgba(245,189,56,.55); }
+  .spinner::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 4px solid transparent; border-top-color: var(--gold); animation: spin 1.1s linear infinite; }
+  #status { margin-top: 22px; padding: 12px 26px; border-radius: 99px; background: rgba(0,0,0,.35); border: 1px solid rgba(245,189,56,.35); font-size: 17px; font-weight: 500; color: rgba(255,255,255,.85); }
+  .version { font-size: 13px; color: rgba(255,255,255,.4); padding: 8px 18px; border-radius: 99px; background: rgba(255,255,255,.04); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes glow { from { opacity: .3; } to { opacity: .6; } }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+
+  /* ---------- Lock ---------- */
+  #lock { z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: calc(var(--safe-t) + 12px) 16px calc(var(--safe-b) + 12px); }
+  #lock h2, #setup h2 { margin: 0; font-size: 20px; font-weight: 600; text-align: center; }
+  .dots { display: flex; gap: 20px; }
+  .dots span { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--gold); }
+  .dots span.on { background: var(--gold); }
+  .dots.shake { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+  .err { min-height: 18px; font-size: 13px; color: var(--red); }
+  .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 24px; margin-top: 10px; }
+  .pad button { width: 76px; height: 76px; border-radius: 50%; font-size: 32px; font-weight: 500; background: rgba(255,255,255,.08); border: 1px solid rgba(245,189,56,.3); }
+  .pad button:active { background: rgba(245,189,56,.3); }
+  .pad .plain { background: none; border: 0; font-size: 15px; }
+
+  /* ---------- Main ---------- */
+  #main { z-index: 10; }
+  .view { position: absolute; inset: 0; bottom: calc(64px + var(--safe-b)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #view-record { overflow: hidden; background: #000; }
+  #preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+  #preview.mirror { transform: scaleX(-1); }
+  #hidden-cover { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: rgba(255,255,255,.5); background: linear-gradient(var(--bg-top), #0b0b0b); }
+  #perm { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+  #perm div { display: grid; gap: 12px; justify-items: center; max-width: 320px; }
+  .hud { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 8px) max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: rgba(0,0,0,.5); font: 600 16px var(--mono); font-variant-numeric: tabular-nums; }
+  .chip .dot { width: 10px; height: 10px; border-radius: 50%; background: #888; }
+  .chip.live .dot { background: var(--red); animation: blink 1.2s ease-in-out infinite; }
+  .chip.badge { font: 700 13px var(--font); color: var(--gold); }
+  @keyframes blink { 50% { opacity: .2; } }
+  .side { align-self: flex-end; display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+  .icon-btn { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.15); }
+  .icon-btn.on { background: var(--gold); color: #000; }
+  .icon-btn:disabled { opacity: .4; }
+  .icon-btn svg, .tab svg { width: 22px; height: 22px; }
+  #countdown { flex: 1; display: grid; place-items: center; font: 800 120px var(--font); text-shadow: 0 0 20px rgba(0,0,0,.6); pointer-events: none; }
+  .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .free { font-size: 11px; color: rgba(255,255,255,.55); }
+  .free b { display: block; font-size: 13px; color: #fff; }
+  #rec-btn { width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--gold); display: grid; place-items: center; }
+  #rec-btn i { width: 66px; height: 66px; border-radius: 33px; background: var(--red); transition: all .25s; }
+  #rec-btn.live i { width: 32px; height: 32px; border-radius: 8px; }
+  .black-btn { justify-self: end; display: grid; justify-items: center; gap: 3px; font-size: 11px; font-weight: 600; }
+  .zoom { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
+  .zoom button { width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.5); font: 700 13px var(--font); }
+  .zoom button.on { color: var(--gold); }
+
+  /* Tab bar */
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(64px + var(--safe-b)); padding-bottom: var(--safe-b); display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(20,20,20,.96); border-top: 1px solid var(--line); }
+  .tab { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--muted); }
+  .tab.on { color: var(--gold); }
+
+  /* Lists / pages */
+  .page { padding: calc(var(--safe-t) + 16px) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); max-width: 640px; margin: 0 auto; }
+  .page h1 { font-size: 32px; font-weight: 800; margin: 8px 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .group-title { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 4px 8px; }
+  .group { background: var(--surface); border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 16px; }
+  .row:last-child { border-bottom: 0; }
+  .row label { flex: 1; min-width: 0; }
+  .row select { background: var(--surface-2); color: var(--fg); border: 0; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 15px; max-width: 55%; }
+  .row .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; color: var(--muted); margin: 8px 4px 0; line-height: 1.4; }
+  .danger { color: var(--red); }
+  .row button.link { color: var(--gold); }
+  .switch { position: relative; width: 51px; height: 31px; flex: none; }
+  .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .switch span { position: absolute; inset: 0; border-radius: 99px; background: #39393d; transition: background .2s; pointer-events: none; }
+  .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch input:checked + span { background: var(--gold); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+
+  .videos { display: grid; gap: 10px; }
+  .video-item { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; background: var(--surface); border-radius: 12px; padding: 10px; }
+  .thumb { position: relative; width: 96px; height: 68px; flex: none; border-radius: 8px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--muted); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb em { position: absolute; right: 4px; bottom: 4px; font: 600 10px var(--mono); font-style: normal; background: rgba(0,0,0,.7); padding: 2px 4px; border-radius: 99px; color: #fff; }
+  .video-item .meta { min-width: 0; display: grid; gap: 3px; }
+  .video-item .meta b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .video-item .meta span { font-size: 12px; color: var(--muted); }
+  .video-item .meta .size { color: var(--gold); }
+  .empty { text-align: center; color: var(--muted); padding: 80px 20px; display: grid; gap: 10px; justify-items: center; }
+  .empty svg { width: 48px; height: 48px; color: var(--gold); }
+
+  /* Player / dialogs */
+  .sheet { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(var(--safe-b) + 14px) max(16px, env(safe-area-inset-left, 0px)); }
+  .sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .sheet header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sheet video { flex: 1; min-height: 0; width: 100%; background: #000; border-radius: 10px; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .actions button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px; background: var(--surface); font-size: 12px; }
+  .actions svg { width: 22px; height: 22px; }
+  .dialog { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
+  .dialog > div { width: min(320px, 100%); background: var(--surface); border-radius: 14px; padding: 20px; display: grid; gap: 12px; text-align: center; }
+  .dialog p { margin: 0; color: var(--muted); font-size: 14px; }
+  .dialog input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; -webkit-user-select: text; user-select: text; }
+  .dialog .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { padding: 11px; border-radius: 10px; background: var(--surface-2); font-weight: 600; }
+  .btn.primary { background: var(--gold); color: #000; }
+  .btn.red { background: var(--red); color: #fff; }
+  #toast { position: fixed; left: 50%; bottom: calc(84px + var(--safe-b)); transform: translateX(-50%); z-index: 80; background: rgba(40,40,40,.95); padding: 10px 16px; border-radius: 99px; font-size: 14px; max-width: calc(100% - 32px); text-align: center; }
+
+  /* Black screen */
+  #black { position: fixed; inset: 0; z-index: 90; background: #000; display: grid; place-items: center; touch-action: none; }
+  #black .hint { text-align: center; color: rgba(255,255,255,.35); display: grid; gap: 6px; transition: opacity .6s; }
+  #black .hint small { font-size: 13px; line-height: 1.4; }
+  #black .tiny { position: absolute; bottom: calc(var(--safe-b) + 8px); left: 50%; transform: translateX(-50%); font: 500 11px var(--mono); color: rgba(255,255,255,.18); display: flex; gap: 6px; align-items: center; }
+  #black .tiny i { width: 5px; height: 5px; border-radius: 50%; background: #666; }
+  #black .tiny.live i { background: var(--red); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h8A2.5 2.5 0 0 1 16 6.5v1.8l3.9-2.6A.7.7 0 0 1 21 6.3v11.4a.7.7 0 0 1-1.1.6L16 15.7v1.8a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="currentColor"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M10 9v6l5-3z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9h3l2-3h6l2 3h3v10H4zM9 14a3 3 0 0 0 5.6 1.5M15 13a3 3 0 0 0-5.6-1.5M14.5 16.8v-1.3h1.3M9.5 10.2v1.3H8.2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.7M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-phone-off" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 3l18 18"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 11l4 4 4-4M5 20h14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  </defs>
+</svg>
+
+<!-- Splash -->
+<section id="splash" class="screen ground" aria-label="Loading">
+  <div class="mid">
+    <div class="glow">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><use href="#i-cam"/></svg><span class="rec">REC</span></div>
+    </div>
+    <h1>Spy Cam Background</h1>
+    <span class="pill">Professional Background Recording</span>
+    <div class="spinner" aria-hidden="true"></div>
+    <div id="status" role="status">Initializing...</div>
+  </div>
+  <div class="version">v1.0.0</div>
+</section>
+
+<!-- Passcode lock -->
+<section id="lock" class="screen ground" hidden>
+  <div class="logo small"><svg viewBox="0 0 24 24" fill="#fff"><use href="#i-cam"/></svg></div>
+  <h2 id="lock-title">Enter Passcode</h2>
+  <div class="dots" id="lock-dots"><span></span><span></span><span></span><span></span></div>
+  <div class="err" id="lock-err"></div>
+  <div class="pad" id="lock-pad"></div>
+</section>
+
+<!-- Main app -->
+<section id="main" class="screen" hidden>
+  <div class="view" id="view-record">
+    <video id="preview" playsinline muted autoplay></video>
+    <div id="hidden-cover" hidden><div><svg width="36" height="36"><use href="#i-eye-off"/></svg><p><b>Preview hidden</b><br><span id="hidden-sub">The camera is still on</span></p></div></div>
+    <div id="perm" hidden>
+      <div>
+        <svg width="44" height="44" style="color:var(--gold)"><use href="#i-cam"/></svg>
+        <b style="font-size:19px">Camera access is off</b>
+        <span style="color:var(--muted)" id="perm-msg">Allow camera and microphone access, then tap Try Again.</span>
+        <button class="btn primary" id="perm-retry">Try Again</button>
+      </div>
+    </div>
+    <div class="hud">
+      <div class="topbar">
+        <div class="chip" id="rec-chip"><span class="dot"></span><span id="rec-time">READY</span></div>
+        <div class="chip badge" id="badge">1080p · 30 FPS</div>
+      </div>
+      <div class="side">
+        <button class="icon-btn" id="btn-torch" aria-label="Torch" hidden><svg><use href="#i-bolt"/></svg></button>
+        <button class="icon-btn" id="btn-flip" aria-label="Switch camera"><svg><use href="#i-flip"/></svg></button>
+        <button class="icon-btn" id="btn-eye" aria-label="Hide preview"><svg><use href="#i-eye"/></svg></button>
+        <button class="icon-btn" id="btn-moon" aria-label="Black screen"><svg><use href="#i-moon"/></svg></button>
+      </div>
+      <div id="countdown" aria-live="assertive"></div>
+      <div class="zoom" id="zoom" hidden></div>
+      <div class="bottom">
+        <div class="free">Free<b id="free">—</b></div>
+        <button id="rec-btn" aria-label="Start recording"><i></i></button>
+        <button class="black-btn" id="btn-black"><svg width="22" height="22"><use href="#i-phone-off"/></svg>Black</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="view" id="view-library" hidden>
+    <div class="page">
+      <h1>My Videos</h1>
+      <div class="sub" id="lib-sub">0 videos</div>
+      <div class="videos" id="videos"></div>
+      <div class="empty" id="lib-empty" hidden>
+        <svg><use href="#i-film"/></svg>
+        <b style="font-size:19px;color:var(--fg)">No videos yet</b>
+        <span>Your recordings will appear here.</span>
+      </div>
+      <p class="note" id="lib-note">Videos are stored on this iPhone, inside this app. Use Share › Save Video to keep a copy in Photos.</p>
+    </div>
+  </div>
+
+  <div class="view" id="view-settings" hidden>
+    <div class="page">
+      <h1>Settings</h1>
+
+      <div class="group-title">Camera</div>
+      <div class="group">
+        <div class="row"><label for="s-camera">Camera</label><select id="s-camera"><option value="back">Back</option><option value="front">Front</option></select></div>
+        <div class="row"><label for="s-quality">Resolution</label><select id="s-quality"><option value="720">HD 720p</option><option value="1080">Full HD 1080p</option><option value="2160">4K Ultra HD</option></select></div>
+        <div class="row"><label for="s-fps">Frame Rate</label><select id="s-fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></div>
+        <div class="row"><label for="s-audio">Record Sound</label><span class="switch"><input type="checkbox" id="s-audio"><span></span></span></div>
+      </div>
+      <p class="note" id="cam-note">Stop recording to change camera settings.</p>
+
+      <div class="group-title">Recording</div>
+      <div class="group">
+        <div class="row"><label for="s-max">Stop Automatically After</label><select id="s-max"><option value="0">Never</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option><option value="120">120 min</option></select></div>
+        <div class="row"><label for="s-delay">Start Delay</label><select id="s-delay"><option value="0">None</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="30">30 sec</option></select></div>
+        <div class="row"><label for="s-resume">Resume After Interruptions</label><span class="switch"><input type="checkbox" id="s-resume"><span></span></span></div>
+      </div>
+      <p class="note">iPhone stops the camera when you leave this app or the phone locks. The clip so far is saved; with Resume on, a new clip starts when you come back. Use Black Screen to keep recording with the screen dark.</p>
+
+      <div class="group-title">Black Screen</div>
+      <div class="group">
+        <div class="row"><label for="s-blackstart">Black Screen When Recording Starts</label><span class="switch"><input type="checkbox" id="s-blackstart"><span></span></span></div>
+        <div class="row"><label for="s-blacktimer">Show Faint Timer</label><span class="switch"><input type="checkbox" id="s-blacktimer"><span></span></span></div>
+        <div class="row"><label for="s-preview">Show Camera Preview</label><span class="switch"><input type="checkbox" id="s-preview"><span></span></span></div>
+      </div>
+      <p class="note">Long-press the black screen to exit. Double-tap it to start or stop recording. Turn your screen brightness down for the darkest result.</p>
+
+      <div class="group-title">Privacy</div>
+      <div class="group">
+        <div class="row"><label for="s-pass">Passcode Lock</label><span class="switch"><input type="checkbox" id="s-pass"><span></span></span></div>
+        <div class="row" id="row-change" hidden><span>Change Passcode</span><button class="link" id="btn-change">Change</button></div>
+      </div>
+
+      <div class="group-title">Storage</div>
+      <div class="group">
+        <div class="row"><span>Videos</span><span class="val" id="st-count">0</span></div>
+        <div class="row"><span>Space Used</span><span class="val" id="st-used">—</span></div>
+        <div class="row"><span>Space Available</span><span class="val" id="st-free">—</span></div>
+        <div class="row"><button class="danger" id="btn-delall">Delete All Videos</button></div>
+      </div>
+
+      <div class="group-title">About</div>
+      <div class="group">
+        <div class="row"><span>App</span><span class="val">Spy Cam Background</span></div>
+        <div class="row"><span>Version</span><span class="val">1.0.0 (web)</span></div>
+      </div>
+      <p class="note">To use it like an app: in Safari tap Share › Add to Home Screen.</p>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab on" data-view="record"><svg><use href="#i-rec"/></svg>Record</button>
+    <button class="tab" data-view="library"><svg><use href="#i-film"/></svg>Videos</button>
+    <button class="tab" data-view="settings"><svg><use href="#i-gear"/></svg>Settings</button>
+  </nav>
+</section>
+
+<!-- Player -->
+<section class="sheet" id="player" hidden aria-label="Video player">
+  <header>
+    <b id="pl-name"></b>
+    <button class="btn" id="pl-close">Done</button>
+  </header>
+  <video id="pl-video" controls playsinline></video>
+  <div class="actions">
+    <button id="pl-share"><svg><use href="#i-share"/></svg>Share / Save</button>
+    <button id="pl-down"><svg><use href="#i-down"/></svg>Download</button>
+    <button id="pl-rename"><svg><use href="#i-pen"/></svg>Rename</button>
+    <button id="pl-delete" class="danger"><svg><use href="#i-trash"/></svg>Delete</button>
+  </div>
+</section>
+
+<!-- Dialog -->
+<div class="dialog" id="dialog" hidden role="dialog" aria-modal="true">
+  <div>
+    <b id="dl-title"></b>
+    <p id="dl-msg"></p>
+    <input id="dl-input" hidden autocomplete="off">
+    <div class="btns"><button class="btn" id="dl-cancel">Cancel</button><button class="btn primary" id="dl-ok">OK</button></div>
+  </div>
+</div>
+
+<!-- Passcode setup -->
+<section id="setup" class="screen ground" hidden style="z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:calc(var(--safe-t) + 12px) 16px calc(var(--safe-b) + 12px)">
+  <h2 id="setup-title">Create a 4-digit passcode</h2>
+  <div class="dots" id="setup-dots"><span></span><span></span><span></span><span></span></div>
+  <div class="err" id="setup-err"></div>
+  <div class="pad" id="setup-pad"></div>
+</section>
+
+<!-- Black screen -->
+<div id="black" hidden>
+  <div class="hint" id="black-hint">
+    <svg width="26" height="26" style="margin:auto"><use href="#i-moon"/></svg>
+    <b>Black screen on</b>
+    <small>Long-press to exit<br>Double-tap to start or stop recording</small>
+  </div>
+  <div class="tiny" id="black-timer" hidden><i></i><span>--:--</span></div>
+</div>
+
+<div id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const QUALITY = { 720: { w: 1280, h: 720, bps: 5e6, label: "720p" }, 1080: { w: 1920, h: 1080, bps: 10e6, label: "1080p" }, 2160: { w: 3840, h: 2160, bps: 35e6, label: "4K" } };
+
+  // ---------- Preferences ----------
+  const DEFAULTS = { camera: "back", quality: "1080", fps: "30", audio: true, max: "0", delay: "0", resume: true,
+                     blackstart: false, blacktimer: false, preview: true, pass: false, passHash: "" };
+  const prefs = { ...DEFAULTS };
+  try { Object.assign(prefs, JSON.parse(localStorage.getItem("spycam.prefs") || "{}")); } catch (e) {}
+  const savePrefs = () => { try { localStorage.setItem("spycam.prefs", JSON.stringify(prefs)); } catch (e) {} };
+
+  // ---------- Helpers ----------
+  const fmtDur = (t) => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+    const p = (n) => String(n).padStart(2, "0"); return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`; };
+  const fmtBytes = (b) => { if (!b && b !== 0) return "—"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+    while (b >= 1000 && i < u.length - 1) { b /= 1000; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + " " + u[i]; };
+  const fmtDate = (d) => new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  let toastTimer;
+  const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600); };
+  const sha = async (s) => { const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("spycam:" + s));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join(""); };
+
+  function dialog({ title, msg = "", input = null, ok = "OK", danger = false }) {
+    return new Promise((resolve) => {
+      $("#dl-title").textContent = title; $("#dl-msg").textContent = msg;
+      const inp = $("#dl-input"); inp.hidden = input === null; inp.value = input ?? "";
+      const okBtn = $("#dl-ok"); okBtn.textContent = ok; okBtn.className = "btn " + (danger ? "red" : "primary");
+      $("#dialog").hidden = false; if (input !== null) setTimeout(() => inp.focus(), 50);
+      const done = (v) => { $("#dialog").hidden = true; okBtn.onclick = null; $("#dl-cancel").onclick = null; resolve(v); };
+      okBtn.onclick = () => done(input !== null ? inp.value : true);
+      $("#dl-cancel").onclick = () => done(input !== null ? null : false);
+    });
+  }
+
+  // ---------- Storage (IndexedDB) ----------
+  let dbp;
+  const openDB = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("spycam", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("meta", { keyPath: "id" }); r.result.createObjectStore("blobs"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = async (stores, mode, fn) => { const db = await openDB(); return new Promise((res, rej) => {
+    const t = db.transaction(stores, mode); let out; Promise.resolve(fn(t)).then((v) => (out = v));
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const Store = {
+    all: () => tx(["meta"], "readonly", (t) => reqP(t.objectStore("meta").getAll())),
+    blob: (id) => tx(["blobs"], "readonly", (t) => reqP(t.objectStore("blobs").get(id))),
+    add: (meta, blob) => tx(["meta", "blobs"], "readwrite", (t) => { t.objectStore("meta").put(meta); t.objectStore("blobs").put(blob, meta.id); }),
+    put: (meta) => tx(["meta"], "readwrite", (t) => { t.objectStore("meta").put(meta); }),
+    del: (id) => tx(["meta", "blobs"], "readwrite", (t) => { t.objectStore("meta").delete(id); t.objectStore("blobs").delete(id); }),
+  };
+  let videos = [];
+  async function loadVideos() { try { videos = (await Store.all()).sort((a, b) => b.created - a.created); } catch (e) { videos = []; } renderLibrary(); updateStorage(); }
+
+  // ---------- Camera ----------
+  const preview = $("#preview");
+  let stream = null, recorder = null, chunks = [], recStart = 0, clock = null, maxTimer = null, countdownTimer = null;
+  let resumePending = false, unlocked = false, wakeLock = null, mime = "";
+
+  function pickMime() {
+    if (!window.MediaRecorder) return null;
+    for (const t of ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"])
+      if (MediaRecorder.isTypeSupported(t)) return t;
+    return "";
+  }
+
+  function stopStream() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; preview.srcObject = null; }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) { showPerm("This browser can't use the camera. Open the page in Safari."); return false; }
+    stopStream();
+    const q = QUALITY[prefs.quality] || QUALITY[1080];
+    const video = { facingMode: prefs.camera === "front" ? "user" : "environment", width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: +prefs.fps } };
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video, audio: prefs.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: true } : false });
+    } catch (e) {
+      if (prefs.audio && e.name !== "NotAllowedError") { try { stream = await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (e2) { e = e2; } }
+      if (!stream) { showPerm(e.name === "NotAllowedError" ? "Allow camera access for this site in Settings › Safari › Camera, then tap Try Again." : "The camera could not start: " + e.message); return false; }
+    }
+    $("#perm").hidden = true;
+    preview.srcObject = stream;
+    preview.classList.toggle("mirror", prefs.camera === "front");
+    preview.play().catch(() => {});
+    stream.getVideoTracks()[0].addEventListener("ended", () => { if (isRecording()) stopRecording(); });
+    setupTrackControls();
+    return true;
+  }
+
+  function showPerm(msg) { $("#perm-msg").textContent = msg; $("#perm").hidden = false; }
+
+  function setupTrackControls() {
+    const track = stream?.getVideoTracks()[0];
+    const caps = track?.getCapabilities ? track.getCapabilities() : {};
+    $("#btn-torch").hidden = !caps.torch;
+    $("#btn-torch").classList.remove("on");
+    const zoom = $("#zoom"); zoom.innerHTML = "";
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      const base = Math.max(1, caps.zoom.min);
+      [1, 2, 3, 5].filter((m) => base * m <= caps.zoom.max).forEach((m) => {
+        const b = document.createElement("button"); b.dataset.m = m;
+        const mark = (on) => zoom.querySelectorAll("button").forEach((x) => { const sel = x === on; x.classList.toggle("on", sel); x.textContent = x.dataset.m + (sel ? "x" : ""); });
+        b.onclick = async () => { try { await track.applyConstraints({ advanced: [{ zoom: base * m }] }); mark(b); } catch (e) {} };
+        zoom.appendChild(b);
+      });
+      zoom.querySelectorAll("button").forEach((x, i) => { x.classList.toggle("on", i === 0); x.textContent = x.dataset.m + (i === 0 ? "x" : ""); });
+      zoom.hidden = zoom.children.length < 2;
+    } else zoom.hidden = true;
+  }
+
+  $("#btn-torch").onclick = async () => {
+    const track = stream?.getVideoTracks()[0]; if (!track) return;
+    const on = !$("#btn-torch").classList.contains("on");
+    try { await track.applyConstraints({ advanced: [{ torch: on }] }); $("#btn-torch").classList.toggle("on", on); } catch (e) { toast("The torch isn't available here."); }
+  };
+
+  const isRecording = () => recorder && recorder.state !== "inactive";
+
+  function beginRecording() {
+    if (isRecording() || countdownTimer || !stream) return;
+    let n = +prefs.delay;
+    if (!n) return startRecording();
+    const cd = $("#countdown"); cd.textContent = n;
+    countdownTimer = setInterval(() => { n--; if (n <= 0) { cancelCountdown(); startRecording(); } else cd.textContent = n; }, 1000);
+  }
+  function cancelCountdown() { clearInterval(countdownTimer); countdownTimer = null; $("#countdown").textContent = ""; }
+
+  function startRecording() {
+    if (mime === null) { toast("Recording isn't supported in this browser. Update iOS and use Safari."); return; }
+    if (!stream || isRecording()) return;
+    const q = QUALITY[prefs.quality] || QUALITY[1080];
+    try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: q.bps } : undefined); }
+    catch (e) { try { recorder = new MediaRecorder(stream); } catch (e2) { toast("Recording could not start."); return; } }
+    chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = saveRecording;
+    recorder.start(1000);
+    recStart = Date.now();
+    clock = setInterval(tick, 500); tick();
+    const mins = +prefs.max; if (mins) maxTimer = setTimeout(stopRecording, mins * 60000);
+    requestWake();
+    if (prefs.blackstart) showBlack(true);
+    updateRecUI();
+  }
+
+  function stopRecording() {
+    clearTimeout(maxTimer); maxTimer = null;
+    if (isRecording()) { try { recorder.requestData(); } catch (e) {} recorder.stop(); }
+  }
+
+  async function saveRecording() {
+    const r = recorder; recorder = null;
+    clearInterval(clock); clock = null;
+    const duration = (Date.now() - recStart) / 1000;
+    updateRecUI();
+    releaseWake();
+    if (!chunks.length) return;
+    const type = (r && r.mimeType) || mime || "video/mp4";
+    const blob = new Blob(chunks, { type }); chunks = [];
+    const d = new Date(recStart);
+    const p = (n) => String(n).padStart(2, "0");
+    const meta = { id: String(recStart), name: `Video ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} at ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`,
+                   created: recStart, duration, size: blob.size, type, thumb: null };
+    try {
+      await Store.add(meta, blob);
+      toast("Video saved");
+      loadVideos();
+      meta.thumb = await makeThumb(blob);
+      if (meta.thumb) { await Store.put(meta); loadVideos(); }
+    } catch (e) {
+      toast("The video couldn't be saved. Your iPhone may be out of space.");
+    }
+  }
+
+  function makeThumb(blob) {
+    return new Promise((resolve) => {
+      const v = document.createElement("video"); const url = URL.createObjectURL(blob);
+      let done = false;
+      const finish = (val) => { if (done) return; done = true; URL.revokeObjectURL(url); v.removeAttribute("src"); v.load(); resolve(val); };
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+      v.onloadeddata = () => { try { v.currentTime = Math.min(0.3, (v.duration || 1) / 2); } catch (e) { finish(null); } };
+      v.onseeked = () => { try { const c = document.createElement("canvas"); const w = 320; const h = Math.round(w * (v.videoHeight || 9) / (v.videoWidth || 16));
+        c.width = w; c.height = h; c.getContext("2d").drawImage(v, 0, 0, w, h); finish(c.toDataURL("image/jpeg", 0.7)); } catch (e) { finish(null); } };
+      v.onerror = () => finish(null);
+      setTimeout(() => finish(null), 5000);
+    });
+  }
+
+  function tick() {
+    const t = fmtDur((Date.now() - recStart) / 1000);
+    $("#rec-time").textContent = t;
+    $("#black-timer span").textContent = t;
+  }
+
+  function updateRecUI() {
+    const live = isRecording();
+    $("#rec-chip").classList.toggle("live", live);
+    if (!live) $("#rec-time").textContent = "READY";
+    $("#rec-btn").classList.toggle("live", live);
+    $("#rec-btn").setAttribute("aria-label", live ? "Stop recording" : "Start recording");
+    $("#btn-flip").disabled = live;
+    $("#black-timer").classList.toggle("live", live);
+    if (!live) $("#black-timer span").textContent = "--:--";
+    $("#hidden-sub").textContent = live ? "Recording continues normally" : "The camera is still on";
+    ["#s-camera", "#s-quality", "#s-fps", "#s-audio"].forEach((s) => ($(s).disabled = live));
+    $("#cam-note").hidden = !live;
+  }
+
+  function toggleRecording() { if (isRecording()) stopRecording(); else if (countdownTimer) cancelCountdown(); else beginRecording(); }
+
+  // ---------- Screen awake ----------
+  async function requestWake() { try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => (wakeLock = null)); } } catch (e) {} }
+  function releaseWake() { if (!isRecording() && $("#black").hidden && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+
+  // ---------- Black screen ----------
+  function showBlack(on) {
+    $("#black").hidden = !on;
+    $("#black-timer").hidden = !prefs.blacktimer;
+    if (on) {
+      requestWake();
+      const hint = $("#black-hint"); hint.style.opacity = 1;
+      setTimeout(() => (hint.style.opacity = 0), 2500);
+    } else releaseWake();
+  }
+  (() => {
+    const el = $("#black"); let pressTimer = null, lastTap = 0, moved = false;
+    el.addEventListener("pointerdown", () => { moved = false; pressTimer = setTimeout(() => { pressTimer = null; showBlack(false); }, 1000); });
+    el.addEventListener("pointermove", () => { moved = true; });
+    const cancel = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; return true; } return false; };
+    el.addEventListener("pointerup", () => {
+      if (!cancel() || moved) return;
+      const now = Date.now(); if (now - lastTap < 350) { lastTap = 0; toggleRecording(); } else lastTap = now;
+    });
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  })();
+
+  // ---------- Record view controls ----------
+  $("#rec-btn").onclick = toggleRecording;
+  $("#btn-moon").onclick = () => showBlack(true);
+  $("#btn-black").onclick = () => showBlack(true);
+  $("#btn-flip").onclick = async () => { if (isRecording()) return; prefs.camera = prefs.camera === "back" ? "front" : "back"; savePrefs(); syncSettings(); await startCamera(); };
+  $("#btn-eye").onclick = () => { prefs.preview = !prefs.preview; savePrefs(); syncSettings(); };
+  $("#perm-retry").onclick = () => startCamera();
+
+  // ---------- Tabs ----------
+  document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+    ["record", "library", "settings"].forEach((v) => ($("#view-" + v).hidden = v !== t.dataset.view));
+    if (t.dataset.view !== "record") { $("#view-record").hidden = false; $("#view-record").style.visibility = "hidden"; } else $("#view-record").style.visibility = "";
+    if (t.dataset.view === "settings") updateStorage();
+  });
+
+  // ---------- Library ----------
+  function renderLibrary() {
+    const list = $("#videos"); list.innerHTML = "";
+    const total = videos.reduce((s, v) => s + (v.size || 0), 0);
+    $("#lib-sub").textContent = `${videos.length} video${videos.length === 1 ? "" : "s"} · ${fmtBytes(total)}`;
+    $("#lib-empty").hidden = videos.length > 0;
+    $("#lib-note").hidden = videos.length === 0;
+    for (const v of videos) {
+      const b = document.createElement("button"); b.className = "video-item";
+      const th = document.createElement("div"); th.className = "thumb";
+      if (v.thumb && v.thumb.startsWith("data:image/")) { const img = document.createElement("img"); img.src = v.thumb; img.alt = ""; th.appendChild(img); }
+      else th.innerHTML = '<svg width="24" height="24"><use href="#i-cam"/></svg>';
+      const em = document.createElement("em"); em.textContent = fmtDur(v.duration); th.appendChild(em);
+      const meta = document.createElement("div"); meta.className = "meta";
+      const n = document.createElement("b"); n.textContent = v.name;
+      const d = document.createElement("span"); d.textContent = fmtDate(v.created);
+      const s = document.createElement("span"); s.className = "size"; s.textContent = fmtBytes(v.size);
+      meta.append(n, d, s); b.append(th, meta);
+      b.onclick = () => openPlayer(v);
+      list.appendChild(b);
+    }
+  }
+
+  let current = null, currentUrl = null;
+  const ext = (type) => (type || "").includes("webm") ? "webm" : (type || "").includes("quicktime") ? "mov" : "mp4";
+  async function currentFile() { const blob = await Store.blob(current.id); return new File([blob], `${current.name}.${ext(current.type)}`, { type: blob.type || current.type }); }
+
+  async function openPlayer(v) {
+    current = v;
+    const blob = await Store.blob(v.id).catch(() => null);
+    if (!blob) { toast("This video couldn't be opened."); return; }
+    currentUrl = URL.createObjectURL(blob);
+    $("#pl-name").textContent = v.name;
+    const pv = $("#pl-video"); pv.src = currentUrl;
+    $("#player").hidden = false;
+    pv.play().catch(() => {});
+  }
+  function closePlayer() { const pv = $("#pl-video"); pv.pause(); pv.removeAttribute("src"); pv.load(); if (currentUrl) URL.revokeObjectURL(currentUrl); currentUrl = null; current = null; $("#player").hidden = true; }
+  $("#pl-close").onclick = closePlayer;
+  $("#pl-share").onclick = async () => {
+    try {
+      const file = await currentFile();
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: current.name });
+      else toast("Sharing isn't available here. Use Download instead.");
+    } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work. Try Download."); }
+  };
+  $("#pl-down").onclick = async () => {
+    const file = await currentFile(); const url = URL.createObjectURL(file);
+    const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  $("#pl-rename").onclick = async () => {
+    const name = await dialog({ title: "Rename Video", input: current.name, ok: "Save" });
+    if (name === null) return; const clean = name.trim().replace(/[\/:]/g, "-"); if (!clean) return;
+    current.name = clean; await Store.put(current); $("#pl-name").textContent = clean; loadVideos();
+  };
+  $("#pl-delete").onclick = async () => {
+    if (!(await dialog({ title: "Delete this video?", msg: "This can't be undone.", ok: "Delete", danger: true }))) return;
+    const id = current.id; closePlayer(); await Store.del(id); loadVideos(); toast("Video deleted");
+  };
+
+  // ---------- Settings ----------
+  const bind = (id, key, isBool, after) => {
+    const el = $(id);
+    el.addEventListener("change", () => { prefs[key] = isBool ? el.checked : el.value; savePrefs(); syncSettings(); after && after(); });
+  };
+  function syncSettings() {
+    $("#s-camera").value = prefs.camera; $("#s-quality").value = prefs.quality; $("#s-fps").value = prefs.fps;
+    $("#s-audio").checked = prefs.audio; $("#s-max").value = prefs.max; $("#s-delay").value = prefs.delay;
+    $("#s-resume").checked = prefs.resume; $("#s-blackstart").checked = prefs.blackstart; $("#s-blacktimer").checked = prefs.blacktimer;
+    $("#s-preview").checked = prefs.preview; $("#s-pass").checked = prefs.pass && !!prefs.passHash; $("#row-change").hidden = !$("#s-pass").checked;
+    $("#badge").textContent = `${(QUALITY[prefs.quality] || QUALITY[1080]).label} · ${prefs.fps} FPS`;
+    $("#hidden-cover").hidden = prefs.preview;
+    $("#btn-eye").classList.toggle("on", !prefs.preview);
+    $("#btn-eye use").setAttribute("href", prefs.preview ? "#i-eye" : "#i-eye-off");
+    $("#black-timer").hidden = !prefs.blacktimer;
+  }
+  const restart = () => { if (!isRecording()) startCamera(); };
+  bind("#s-camera", "camera", false, restart); bind("#s-quality", "quality", false, restart); bind("#s-fps", "fps", false, restart);
+  bind("#s-audio", "audio", true, restart); bind("#s-max", "max"); bind("#s-delay", "delay"); bind("#s-resume", "resume", true);
+  bind("#s-blackstart", "blackstart", true); bind("#s-blacktimer", "blacktimer", true); bind("#s-preview", "preview", true);
+  $("#s-pass").addEventListener("change", (e) => {
+    if (e.target.checked) { e.target.checked = false; openSetup(); }
+    else { prefs.pass = false; prefs.passHash = ""; savePrefs(); syncSettings(); toast("Passcode turned off"); }
+  });
+  $("#btn-change").onclick = openSetup;
+  $("#btn-delall").onclick = async () => {
+    if (!videos.length) return;
+    if (!(await dialog({ title: `Delete all ${videos.length} videos?`, msg: "This can't be undone.", ok: "Delete All", danger: true }))) return;
+    for (const v of videos) await Store.del(v.id);
+    loadVideos(); toast("All videos deleted");
+  };
+  async function updateStorage() {
+    $("#st-count").textContent = videos.length;
+    $("#st-used").textContent = fmtBytes(videos.reduce((s, v) => s + (v.size || 0), 0));
+    let free = null;
+    try { const e = await navigator.storage.estimate(); if (e.quota) free = e.quota - (e.usage || 0); } catch (e) {}
+    $("#st-free").textContent = free ? fmtBytes(free) : "—";
+    $("#free").textContent = free ? fmtBytes(free) : "—";
+  }
+
+  // ---------- Passcode pads ----------
+  function makePad(container, onDigit, onDelete) {
+    const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "del"];
+    for (const k of keys) {
+      const b = document.createElement("button");
+      if (k === "") { b.className = "plain"; b.disabled = true; b.setAttribute("aria-hidden", "true"); }
+      else if (k === "del") { b.className = "plain"; b.textContent = "Delete"; b.onclick = onDelete; }
+      else { b.textContent = k; b.onclick = () => onDigit(k); }
+      container.appendChild(b);
+    }
+  }
+  const setDots = (sel, n) => document.querySelectorAll(sel + " span").forEach((s, i) => s.classList.toggle("on", i < n));
+  const shake = (sel) => { const d = $(sel); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); };
+
+  let lockEntry = "";
+  makePad($("#lock-pad"), async (d) => {
+    if (lockEntry.length >= 4) return;
+    lockEntry += d; setDots("#lock-dots", lockEntry.length);
+    if (lockEntry.length < 4) return;
+    if ((await sha(lockEntry)) === prefs.passHash) { lockEntry = ""; setDots("#lock-dots", 0); $("#lock-err").textContent = ""; unlock(); }
+    else { $("#lock-err").textContent = "Wrong passcode. Try again."; shake("#lock-dots"); setTimeout(() => { lockEntry = ""; setDots("#lock-dots", 0); }, 400); }
+  }, () => { lockEntry = lockEntry.slice(0, -1); setDots("#lock-dots", lockEntry.length); });
+
+  let setupFirst = null, setupEntry = "";
+  makePad($("#setup-pad"), (d) => {
+    if (setupEntry.length >= 4) return;
+    setupEntry += d; setDots("#setup-dots", setupEntry.length);
+    if (setupEntry.length < 4) return;
+    setTimeout(async () => {
+      if (setupFirst === null) { setupFirst = setupEntry; setupEntry = ""; setDots("#setup-dots", 0); $("#setup-title").textContent = "Enter it again to confirm"; $("#setup-err").textContent = ""; }
+      else if (setupFirst === setupEntry) { prefs.passHash = await sha(setupEntry); prefs.pass = true; savePrefs(); closeSetup(); syncSettings(); toast("Passcode set"); }
+      else { setupFirst = null; setupEntry = ""; setDots("#setup-dots", 0); $("#setup-title").textContent = "Create a 4-digit passcode"; $("#setup-err").textContent = "Passcodes didn't match. Start again."; shake("#setup-dots"); }
+    }, 150);
+  }, () => { setupEntry = setupEntry.slice(0, -1); setDots("#setup-dots", setupEntry.length); });
+  const cancelSetup = document.createElement("button"); cancelSetup.className = "btn"; cancelSetup.textContent = "Cancel"; cancelSetup.onclick = () => closeSetup();
+  $("#setup").appendChild(cancelSetup);
+  function openSetup() { setupFirst = null; setupEntry = ""; setDots("#setup-dots", 0); $("#setup-title").textContent = "Create a 4-digit passcode"; $("#setup-err").textContent = ""; $("#setup").hidden = false; }
+  function closeSetup() { $("#setup").hidden = true; }
+
+  const needsLock = () => prefs.pass && !!prefs.passHash;
+  function lock() { unlocked = false; $("#lock").hidden = false; $("#lock-err").textContent = ""; lockEntry = ""; setDots("#lock-dots", 0); }
+  async function unlock() {
+    unlocked = true; $("#lock").hidden = true; $("#main").hidden = false;
+    if (!stream) await startCamera();
+    if (resumePending && prefs.resume) { resumePending = false; setTimeout(beginRecording, 600); }
+  }
+
+  // ---------- App leaving / returning ----------
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) {
+      cancelCountdown();
+      if (isRecording()) { resumePending = prefs.resume; stopRecording(); }
+      $("#black").hidden = true;
+      if (needsLock()) lock();
+      setTimeout(() => { if (document.hidden && !isRecording()) stopStream(); }, 300);
+    } else {
+      if (!unlocked) return;
+      if (!stream) await startCamera();
+      if (resumePending) { resumePending = false; setTimeout(beginRecording, 600); }
+    }
+  });
+
+  // ---------- Boot ----------
+  async function boot() {
+    mime = pickMime();
+    syncSettings(); updateRecUI();
+    try { navigator.storage?.persist?.(); } catch (e) {}
+    const t0 = Date.now();
+    await loadVideos();
+    await new Promise((r) => setTimeout(r, 400));
+    $("#status").textContent = "Preparing camera...";
+    const wait = Math.max(0, 1800 - (Date.now() - t0));
+    await new Promise((r) => setTimeout(r, wait));
+    $("#status").textContent = "Ready";
+    await new Promise((r) => setTimeout(r, 250));
+    $("#splash").style.opacity = 0;
+    setTimeout(() => ($("#splash").hidden = true), 400);
+    if (needsLock()) { $("#main").hidden = false; lock(); }
+    else await unlock();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

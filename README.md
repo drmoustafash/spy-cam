@@ -2,7 +2,13 @@
 
 A SwiftUI iPhone app for recording video with the screen dark, so the phone looks switched off.
 
-## Features
+## Web version (no Mac needed)
+
+`docs/` holds a web version that runs in Safari on iPhone. It has the same splash screen, recording, black screen, timer, auto-stop, countdown, video library, sharing and passcode lock. With GitHub Pages turned on (Settings › Pages › Deploy from a branch › `main` / `/docs`), open the Pages address in Safari, then tap Share › **Add to Home Screen**.
+
+Web-only limits: the volume buttons, Face ID and the screen brightness can't be controlled from a web page. Videos are stored inside the web app, so use Share › Save Video to keep copies in Photos.
+
+## Features (iPhone app)
 
 - **Animated splash screen**: glowing logo, title, tagline, spinner, status text and version number.
 - **Recorder**: full-screen camera preview, big record button, REC timer, resolution/FPS badge, free-space readout.
