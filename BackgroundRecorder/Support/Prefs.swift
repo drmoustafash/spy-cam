@@ -3,7 +3,7 @@ import AVFoundation
 
 /// App-wide constants. Change the name here to rebrand the app.
 enum AppInfo {
-    static let name = "Background Video Recorder"
+    static let name = "Spy Cam Background"
     static let tagline = "Professional Background Recording"
 }
 
