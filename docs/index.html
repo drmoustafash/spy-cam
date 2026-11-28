@@ -447,15 +447,21 @@
     return "";
   }
 
-  function stopStream() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; preview.srcObject = null; }
+  function stopStream() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; preview.srcObject = null; setAudioMode("playback"); }
+  // While the microphone is open, iPhone plays sound quietly through the earpiece.
+  // Closing the mic before playback sends it back to the loudspeaker at full volume.
+  function setAudioMode(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
+  let currentView = "record";
+  const releaseCameraIfIdle = () => { if (!isRecording() && !countdownTimer) stopStream(); };
 
   async function startCamera() {
     if (!navigator.mediaDevices?.getUserMedia) { showPerm("This browser can't use the camera. Open the page in Safari."); return false; }
     stopStream();
+    setAudioMode("play-and-record");
     const q = QUALITY[prefs.quality] || QUALITY[1080];
     const video = { facingMode: prefs.camera === "front" ? "user" : "environment", width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: +prefs.fps } };
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video, audio: prefs.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: true } : false });
+      stream = await navigator.mediaDevices.getUserMedia({ video, audio: prefs.audio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false });
     } catch (e) {
       if (prefs.audio && e.name !== "NotAllowedError") { try { stream = await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (e2) { e = e2; } }
       if (!stream) { showPerm(e.name === "NotAllowedError" ? "Allow camera access for this site in Settings › Safari › Camera, then tap Try Again." : "The camera could not start: " + e.message); return false; }
@@ -631,6 +637,8 @@
     ["record", "library", "settings"].forEach((v) => ($("#view-" + v).hidden = v !== t.dataset.view));
     if (t.dataset.view !== "record") { $("#view-record").hidden = false; $("#view-record").style.visibility = "hidden"; } else $("#view-record").style.visibility = "";
     if (t.dataset.view === "settings") updateStorage();
+    currentView = t.dataset.view;
+    if (currentView === "record") { if (!stream) startCamera(); } else releaseCameraIfIdle();
   });
 
   // ---------- Library ----------
@@ -662,6 +670,7 @@
 
   async function openPlayer(v) {
     current = v;
+    releaseCameraIfIdle();
     const blob = await Store.blob(v.id).catch(() => null);
     if (!blob) { toast("This video couldn't be opened."); return; }
     currentUrl = URL.createObjectURL(blob);
@@ -777,7 +786,7 @@
   function lock() { unlocked = false; $("#lock").hidden = false; $("#lock-err").textContent = ""; lockEntry = ""; setDots("#lock-dots", 0); }
   async function unlock() {
     unlocked = true; $("#lock").hidden = true; $("#main").hidden = false;
-    if (!stream) await startCamera();
+    if (!stream && (currentView === "record" || resumePending)) await startCamera();
     if (resumePending && prefs.resume) { resumePending = false; setTimeout(beginRecording, 600); }
   }
 
@@ -791,7 +800,7 @@
       setTimeout(() => { if (document.hidden && !isRecording()) stopStream(); }, 300);
     } else {
       if (!unlocked) return;
-      if (!stream) await startCamera();
+      if (!stream && (currentView === "record" || resumePending)) await startCamera();
       if (resumePending) { resumePending = false; setTimeout(beginRecording, 600); }
     }
   });
